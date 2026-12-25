@@ -643,7 +643,7 @@ mode = st.radio(
 )
 
 # ==========================================
-# 5A. 點班作業（進度條即時同步 + 緊湊小分頁 + 上下確認鍵）
+# 5A. 點班作業（進度條即時同步 + 緊湊小分頁 + 固定展開防跳動）
 # ==========================================
 if mode == "點班作業":
     if st.session_state.last_submitted_code:
@@ -719,9 +719,9 @@ if mode == "點班作業":
 
         for bag_name, bag_df in page_df.groupby("bag_name", sort=False):
             bag_checked = int(bag_df["status"].notna().sum())
-            default_open = bag_checked < len(bag_df)
+            done_icon = "✅ " if bag_checked == len(bag_df) else ""
 
-            with st.expander(f"{bag_name}（{bag_checked}/{len(bag_df)}）", expanded=default_open):
+            with st.expander(f"{done_icon}{bag_name}（{bag_checked}/{len(bag_df)}）", expanded=True):
                 for _, row in bag_df.iterrows():
                     item_id = int(row["id"])
                     curr_status = row["status"] if pd.notna(row["status"]) else None
