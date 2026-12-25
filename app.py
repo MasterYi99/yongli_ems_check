@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 # ==========================================
-# 1. 頁面設定與緊湊交班視覺（CSS）
+# 1. 頁面設定與手機自適應樣式（CSS）
 # ==========================================
 st.set_page_config(
     page_title="永利救護車點班系統",
@@ -17,114 +17,106 @@ st.markdown(
     """
     <style>
     .block-container {
-        padding-top: 0.75rem;
-        padding-bottom: 3.2rem;
+        padding-top: 0.6rem !important;
+        padding-bottom: 2.2rem !important;
         max-width: 760px;
+    }
+    /* 縮減 Streamlit 預設頂部多餘留白 */
+    header[data-testid="stHeader"] {
+        height: 2.6rem;
+        background: transparent;
     }
     .top-bar {
         background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
         color: #f8fafc;
-        padding: 12px 16px;
+        padding: 10px 14px;
         border-radius: 12px;
         margin-bottom: 8px;
         display: flex;
         justify-content: space-between;
         align-items: center;
         gap: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.25);
     }
     .top-title {
-        font-size: 1.05rem;
+        font-size: 0.98rem;
         font-weight: 700;
-        line-height: 1.3;
+        line-height: 1.25;
     }
     .top-sub {
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         color: #cbd5e1;
         margin-top: 2px;
     }
     .badge-veh {
         background: #dc2626;
         color: #ffffff;
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 700;
         padding: 4px 10px;
         border-radius: 999px;
         white-space: nowrap;
+        flex-shrink: 0;
     }
-
-    /* 緊湊小分頁列（強制單行、小字、低高度） */
-    div[data-testid="stHorizontalBlock"]:has(.mini-tab-marker) {
-        gap: 4px !important;
-        flex-wrap: nowrap !important;
-        margin-bottom: 8px !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.mini-tab-marker) > div[data-testid="stColumn"] {
-        min-width: 0 !important;
-        flex: 1 1 0 !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.mini-tab-marker) button {
-        padding: 4px 2px !important;
-        min-height: 32px !important;
-        height: 32px !important;
-        font-size: 0.78rem !important;
-        font-weight: 600 !important;
-        border-radius: 8px !important;
-        white-space: nowrap !important;
-    }
-
+    /* 卡片跟隨深/淺色主題，避免死白塊 */
     .item-row {
-        border: 1px solid #e2e8f0;
-        border-left: 4px solid #94a3b8;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-left: 4px solid #64748b;
         border-radius: 9px;
         padding: 8px 12px;
         margin-top: 8px;
         margin-bottom: 4px;
-        background: #ffffff;
+        background: rgba(15, 23, 42, 0.55);
     }
     .item-row-ok {
-        border-left-color: #16a34a;
-        background: #f8fafc;
+        border-left-color: #22c55e;
     }
     .item-row-restock {
         border-color: #f59e0b;
-        border-left: 4px solid #d97706;
-        background: #fffbeb;
+        border-left: 4px solid #f59e0b;
+        background: rgba(245, 158, 11, 0.14);
     }
     .item-row-error {
-        border-color: #dc2626;
-        border-left: 4px solid #dc2626;
-        background: #fef2f2;
+        border-color: #ef4444;
+        border-left: 4px solid #ef4444;
+        background: rgba(239, 68, 68, 0.18);
     }
     .item-name {
         font-size: 0.96rem;
         font-weight: 700;
-        color: #0f172a;
+        line-height: 1.3;
     }
     .item-meta {
         font-size: 0.8rem;
-        color: #64748b;
+        opacity: 0.78;
+        margin-top: 2px;
     }
     .hist-card {
-        border: 1px solid #e2e8f0;
-        border-left: 4px solid #16a34a;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-left: 4px solid #22c55e;
         border-radius: 10px;
         padding: 10px 12px;
         margin-bottom: 8px;
-        background: #ffffff;
+        background: rgba(15, 23, 42, 0.55);
     }
     .hist-card-err {
-        border-left: 4px solid #dc2626;
-        background: #fef2f2;
+        border-left: 4px solid #ef4444;
+        background: rgba(239, 68, 68, 0.16);
     }
     .hist-head {
         font-weight: 700;
-        font-size: 0.95rem;
-        color: #0f172a;
+        font-size: 0.92rem;
     }
     .hist-sub {
-        font-size: 0.8rem;
-        color: #475569;
+        font-size: 0.78rem;
+        opacity: 0.82;
         margin-top: 2px;
+    }
+    /* 手機按鈕緊湊化 */
+    button[kind="secondary"], button[kind="primary"] {
+        min-height: 2.2rem !important;
+        padding-top: 0.25rem !important;
+        padding-bottom: 0.25rem !important;
     }
     </style>
     """,
@@ -596,7 +588,7 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ==========================================
-# 4. 頂部列（含直接切車）與主模式切換
+# 4. 頂部列（雙層防擠版）與主模式切換
 # ==========================================
 today_str = date.today().strftime("%Y-%m-%d")
 vehicle = st.session_state.vehicle
@@ -604,23 +596,23 @@ role = st.session_state.role
 name = st.session_state.name
 epoch = st.session_state.draft_epoch
 
-col_hdr, col_veh, col_out = st.columns([4.2, 1.8, 1.2])
-with col_hdr:
-    st.markdown(
-        f"""
-        <div class="top-bar">
-            <div>
-                <div class="top-title">永利救護車點班｜{today_str}</div>
-                <div class="top-sub">{role}：{name}</div>
-            </div>
-            <div class="badge-veh">{vehicle}</div>
+st.markdown(
+    f"""
+    <div class="top-bar">
+        <div>
+            <div class="top-title">永利救護車點班｜{today_str}</div>
+            <div class="top-sub">{role}：{name}</div>
         </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with col_veh:
+        <div class="badge-veh">{vehicle}</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+ctrl_veh, ctrl_mode, ctrl_out = st.columns([2.2, 3.6, 1.4])
+with ctrl_veh:
     picked_veh = st.selectbox(
-        "切車",
+        "車輛",
         VEHICLES,
         index=VEHICLES.index(vehicle),
         label_visibility="collapsed",
@@ -630,20 +622,20 @@ with col_veh:
         st.session_state.wizard_step = 0
         st.session_state.confirm_bypass_page = None
         st.rerun()
-with col_out:
+with ctrl_mode:
+    mode = st.segmented_control(
+        "主功能",
+        ["點班作業", "歷史查詢"],
+        default="點班作業",
+        label_visibility="collapsed",
+    ) or "點班作業"
+with ctrl_out:
     if st.button("登出", use_container_width=True):
         st.session_state.logged_in = False
         st.rerun()
 
-mode = st.radio(
-    "主功能",
-    ["點班作業", "歷史紀錄查詢"],
-    horizontal=True,
-    label_visibility="collapsed",
-)
-
 # ==========================================
-# 5A. 點班作業（進度條即時同步 + 緊湊小分頁 + 固定展開防跳動）
+# 5A. 點班作業
 # ==========================================
 if mode == "點班作業":
     if st.session_state.last_submitted_code:
@@ -661,17 +653,24 @@ if mode == "點班作業":
 
     st.progress(
         ratio,
-        text=f"整體進度：{checked_cnt}/{total_cnt}（{int(ratio * 100)}%）｜已確認 {len(confirmed_pages)}/4 頁｜異常 {err_cnt}｜補齊 {rst_cnt}",
+        text=f"進度：{checked_cnt}/{total_cnt}（{int(ratio * 100)}%）｜已確認 {len(confirmed_pages)}/4 頁｜異常 {err_cnt}｜補齊 {rst_cnt}",
     )
 
-    tab_cols = st.columns(5)
-    tab_cols[0].markdown('<span class="mini-tab-marker"></span>', unsafe_allow_html=True)
-    for idx, short_lbl in enumerate(TAB_SHORT_LABELS):
-        done_mark = "✓" if (idx < 4 and PAGES[idx] in confirmed_pages) else ""
-        label = f"{done_mark}{short_lbl}"
-        btn_type = "primary" if idx == st.session_state.wizard_step else "secondary"
-        if tab_cols[idx].button(label, key=f"tab_{idx}", type=btn_type, use_container_width=True):
-            st.session_state.wizard_step = idx
+    tab_labels_dyn = [
+        f"{'✓' if (i < 4 and PAGES[i] in confirmed_pages) else ''}{lbl}"
+        for i, lbl in enumerate(TAB_SHORT_LABELS)
+    ]
+    step = st.session_state.wizard_step
+    picked_tab = st.segmented_control(
+        "分頁導覽",
+        tab_labels_dyn,
+        default=tab_labels_dyn[step],
+        label_visibility="collapsed",
+    )
+    if picked_tab in tab_labels_dyn:
+        new_step = tab_labels_dyn.index(picked_tab)
+        if new_step != step:
+            st.session_state.wizard_step = new_step
             st.session_state.confirm_bypass_page = None
             st.rerun()
 
@@ -812,7 +811,7 @@ if mode == "點班作業":
                 st.rerun()
 
 # ==========================================
-# 5B. 歷史紀錄查詢（手機卡片摘要 + 明細檢視／匯出）
+# 5B. 歷史紀錄查詢
 # ==========================================
 else:
     st.markdown("**歷史點班紀錄查詢**")
