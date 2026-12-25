@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 # ==========================================
-# 1. 頁面設定與手機端樣式
+# 1. 頁面設定與緊湊交班視覺（CSS）
 # ==========================================
 st.set_page_config(
     page_title="永利救護車點班系統",
@@ -16,63 +16,93 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .item-card {
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 10px 14px;
-        margin-bottom: 8px;
-        background-color: #ffffff;
+    .block-container {
+        padding-top: 0.75rem;
+        padding-bottom: 3.2rem;
+        max-width: 760px;
     }
-    .item-card-error {
-        border: 2px solid #dc2626;
-        border-radius: 10px;
-        padding: 10px 14px;
-        margin-bottom: 8px;
-        background-color: #fef2f2;
+    .top-bar {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        color: #f8fafc;
+        padding: 12px 16px;
+        border-radius: 12px;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
     }
-    .item-card-restock {
-        border: 1.5px solid #d97706;
-        border-radius: 10px;
-        padding: 10px 14px;
-        margin-bottom: 8px;
-        background-color: #fffbeb;
-    }
-    .item-title {
+    .top-title {
+        font-size: 1.05rem;
         font-weight: 700;
-        font-size: 1.0rem;
-        color: #0f172a;
+        line-height: 1.3;
     }
-    .item-qty {
-        font-size: 0.84rem;
-        color: #64748b;
+    .top-sub {
+        font-size: 0.8rem;
+        color: #cbd5e1;
+        margin-top: 2px;
     }
-    .step-pill {
-        display: inline-block;
+    .badge-veh {
+        background: #dc2626;
+        color: #ffffff;
+        font-size: 0.78rem;
+        font-weight: 700;
         padding: 4px 10px;
         border-radius: 999px;
-        font-size: 0.82rem;
-        font-weight: 600;
-        margin-right: 6px;
-        margin-bottom: 6px;
+        white-space: nowrap;
     }
-    .step-done {
-        background-color: #dcfce7;
-        color: #166534;
-        border: 1px solid #86efac;
+
+    /* 緊湊小分頁列（強制單行、小字、低高度） */
+    div[data-testid="stHorizontalBlock"]:has(.mini-tab-marker) {
+        gap: 4px !important;
+        flex-wrap: nowrap !important;
+        margin-bottom: 8px !important;
     }
-    .step-active {
-        background-color: #dbeafe;
-        color: #1e40af;
-        border: 1px solid #93c5fd;
+    div[data-testid="stHorizontalBlock"]:has(.mini-tab-marker) > div[data-testid="stColumn"] {
+        min-width: 0 !important;
+        flex: 1 1 0 !important;
     }
-    .step-todo {
-        background-color: #f1f5f9;
-        color: #475569;
-        border: 1px solid #cbd5e1;
+    div[data-testid="stHorizontalBlock"]:has(.mini-tab-marker) button {
+        padding: 4px 2px !important;
+        min-height: 32px !important;
+        height: 32px !important;
+        font-size: 0.78rem !important;
+        font-weight: 600 !important;
+        border-radius: 8px !important;
+        white-space: nowrap !important;
     }
-    .block-container {
-        padding-top: 1.0rem;
-        padding-bottom: 3.0rem;
+
+    .item-row {
+        border: 1px solid #e2e8f0;
+        border-left: 4px solid #94a3b8;
+        border-radius: 9px;
+        padding: 8px 12px;
+        margin-top: 8px;
+        margin-bottom: 4px;
+        background: #ffffff;
+    }
+    .item-row-ok {
+        border-left-color: #16a34a;
+        background: #f8fafc;
+    }
+    .item-row-restock {
+        border-color: #f59e0b;
+        border-left: 4px solid #d97706;
+        background: #fffbeb;
+    }
+    .item-row-error {
+        border-color: #dc2626;
+        border-left: 4px solid #dc2626;
+        background: #fef2f2;
+    }
+    .item-name {
+        font-size: 0.96rem;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .item-meta {
+        font-size: 0.8rem;
+        color: #64748b;
     }
     </style>
     """,
@@ -80,7 +110,7 @@ st.markdown(
 )
 
 # ==========================================
-# 2. 資料庫與種子資料（對齊永利救護車清點表）
+# 2. 資料庫與清點主檔（永利救護車）
 # ==========================================
 DB_PATH = "yongli_ems_check.db"
 
@@ -90,6 +120,8 @@ PAGES = [
     "第三頁：車上後艙 & 特殊包",
     "第四頁：每日點班備忘錄",
 ]
+
+TAB_SHORT_LABELS = ["第1頁", "第2頁", "第3頁", "第4頁", "送出"]
 
 SEED_ITEMS = [
     # --- 第一頁 ---
@@ -311,7 +343,6 @@ def init_db():
         )
         """
     )
-
     cur.execute("SELECT COUNT(*) FROM items")
     if cur.fetchone()[0] == 0:
         cur.executemany(
@@ -336,6 +367,25 @@ def upsert_draft_item(check_date, vehicle, item_id, status=None, note=None):
             updated_at = ?
         """,
         (check_date, vehicle, item_id, status, note, now_str, status, note, now_str),
+    )
+    conn.commit()
+    conn.close()
+
+
+def batch_mark_normal(check_date, vehicle, item_ids):
+    conn = get_conn()
+    cur = conn.cursor()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    rows = [(check_date, vehicle, int(iid), "正常", "", now_str) for iid in item_ids]
+    cur.executemany(
+        """
+        INSERT INTO draft_checks (check_date, vehicle, item_id, status, note, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(check_date, vehicle, item_id) DO UPDATE SET
+            status = excluded.status,
+            updated_at = excluded.updated_at
+        """,
+        rows,
     )
     conn.commit()
     conn.close()
@@ -394,14 +444,8 @@ def load_draft_df(check_date, vehicle):
 def clear_draft_and_confirmations(check_date, vehicle):
     conn = get_conn()
     cur = conn.cursor()
-    cur.execute(
-        "DELETE FROM draft_checks WHERE check_date = ? AND vehicle = ?",
-        (check_date, vehicle),
-    )
-    cur.execute(
-        "DELETE FROM page_confirmations WHERE check_date = ? AND vehicle = ?",
-        (check_date, vehicle),
-    )
+    cur.execute("DELETE FROM draft_checks WHERE check_date = ? AND vehicle = ?", (check_date, vehicle))
+    cur.execute("DELETE FROM page_confirmations WHERE check_date = ? AND vehicle = ?", (check_date, vehicle))
     conn.commit()
     conn.close()
 
@@ -409,8 +453,7 @@ def clear_draft_and_confirmations(check_date, vehicle):
 def submit_inspection_session(check_date, vehicle, role, name, summary_note=""):
     df = load_draft_df(check_date, vehicle)
     total_items = len(df)
-    checked_df = df[df["status"].notna()]
-    checked_items = len(checked_df)
+    checked_items = int(df["status"].notna().sum())
     error_count = int((df["status"] == "缺貨異常").sum())
     restock_count = int((df["status"] == "補齊").sum())
     now_dt = datetime.now()
@@ -434,13 +477,18 @@ def submit_inspection_session(check_date, vehicle, role, name, summary_note=""):
     )
     session_id = cur.lastrowid
 
-    detail_rows = []
-    for _, r in df.iterrows():
-        status_val = r["status"] if pd.notna(r["status"]) else "未檢點"
-        note_val = r["note"] if pd.notna(r["note"]) else ""
-        detail_rows.append(
-            (session_id, r["page_name"], r["bag_name"], r["item_name"], r["standard_qty"], status_val, note_val)
+    detail_rows = [
+        (
+            session_id,
+            r["page_name"],
+            r["bag_name"],
+            r["item_name"],
+            r["standard_qty"],
+            r["status"] if pd.notna(r["status"]) else "未檢點",
+            r["note"] if pd.notna(r["note"]) else "",
         )
+        for _, r in df.iterrows()
+    ]
     cur.executemany(
         """
         INSERT INTO inspection_details (
@@ -476,7 +524,6 @@ def query_sessions(start_date, end_date, vehicle, role, name_kw, only_error):
     if only_error:
         sql += " AND error_count > 0"
     sql += " ORDER BY id DESC"
-
     df = pd.read_sql_query(sql, conn, params=params)
     conn.close()
     return df
@@ -501,7 +548,7 @@ def load_session_details(session_id):
 init_db()
 
 # ==========================================
-# 3. 簡單登入（選警消/志工 + 姓名）
+# 3. 簡單登入（警消／志工 + 姓名）
 # ==========================================
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
@@ -511,10 +558,22 @@ if "draft_epoch" not in st.session_state:
     st.session_state.draft_epoch = 0
 if "last_submitted_code" not in st.session_state:
     st.session_state.last_submitted_code = None
+if "confirm_bypass_page" not in st.session_state:
+    st.session_state.confirm_bypass_page = None
 
 if not st.session_state.logged_in:
-    st.title("🚑 永利救護車點班系統")
-    st.caption("請先選擇身分別並輸入姓名後開始點班")
+    st.markdown(
+        """
+        <div class="top-bar">
+            <div>
+                <div class="top-title">🚑 永利救護車點班系統</div>
+                <div class="top-sub">請選擇身分別並輸入姓名開始交班清點</div>
+            </div>
+            <div class="badge-veh">永利分隊</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     with st.form("login_form", border=True):
         role = st.radio("身分別", ["警消", "志工"], horizontal=True)
         name = st.text_input("姓名", placeholder="請輸入您的姓名")
@@ -528,11 +587,12 @@ if not st.session_state.logged_in:
                 st.session_state.name = name.strip()
                 st.session_state.vehicle = vehicle
                 st.session_state.wizard_step = 0
+                st.session_state.confirm_bypass_page = None
                 st.rerun()
     st.stop()
 
 # ==========================================
-# 4. 頂部列與主模式切換（點班流程 vs 歷史紀錄查詢）
+# 4. 頂部列與主模式切換
 # ==========================================
 today_str = date.today().strftime("%Y-%m-%d")
 vehicle = st.session_state.vehicle
@@ -540,87 +600,107 @@ role = st.session_state.role
 name = st.session_state.name
 epoch = st.session_state.draft_epoch
 
-top_l, top_r = st.columns([3, 1])
-with top_l:
-    st.markdown(f"### 🚑 永利救護車點班（{vehicle}）")
-    st.caption(f"📅 {today_str} ｜ **{name}**（{role}）")
-with top_r:
+col_hdr, col_out = st.columns([5, 1])
+with col_hdr:
+    st.markdown(
+        f"""
+        <div class="top-bar">
+            <div>
+                <div class="top-title">永利救護車點班｜{today_str}</div>
+                <div class="top-sub">{role}：{name}</div>
+            </div>
+            <div class="badge-veh">{vehicle}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+with col_out:
     if st.button("登出", use_container_width=True):
         st.session_state.logged_in = False
         st.rerun()
 
 mode = st.radio(
-    "功能切換",
-    ["📋 分頁點班與送出", "📜 歷史紀錄查詢"],
+    "主功能",
+    ["點班作業", "歷史紀錄查詢"],
     horizontal=True,
     label_visibility="collapsed",
 )
 
 # ==========================================
-# 5A. 模式一：分頁點班（第1~4頁 + 確認下一頁 + 送出後清空）
+# 5A. 點班作業（原生進度條 + 緊湊小分頁 + 確認下一頁 + 送出清空）
 # ==========================================
-if mode == "📋 分頁點班與送出":
+if mode == "點班作業":
     if st.session_state.last_submitted_code:
-        st.success(
-            f"已完成並封存點班單 **{st.session_state.last_submitted_code}**！當次選取內容已清空，可開始下一班點班或至「歷史紀錄查詢」檢視。"
-        )
+        st.success(f"已送出並封存點班單 **{st.session_state.last_submitted_code}**，當次選取已清空。")
         st.session_state.last_submitted_code = None
 
     confirmed_pages = load_confirmed_pages(today_str, vehicle)
     df_draft = load_draft_df(today_str, vehicle)
 
-    pills_html = []
-    labels = ["第1頁", "第2頁", "第3頁", "第4頁", "送出"]
-    for idx, lbl in enumerate(labels):
-        if idx < 4 and PAGES[idx] in confirmed_pages:
-            cls = "step-pill step-done"
-            txt = f"✓ {lbl}"
-        elif idx == st.session_state.wizard_step:
-            cls = "step-pill step-active"
-            txt = f"▶ {lbl}"
-        else:
-            cls = "step-pill step-todo"
-            txt = lbl
-        pills_html.append(f'<span class="{cls}">{txt}</span>')
-    st.markdown("".join(pills_html), unsafe_allow_html=True)
+    total_cnt = len(df_draft)
+    checked_cnt = int(df_draft["status"].notna().sum())
+    err_cnt = int((df_draft["status"] == "缺貨異常").sum())
+    rst_cnt = int((df_draft["status"] == "補齊").sum())
+    ratio = checked_cnt / total_cnt if total_cnt else 0.0
 
-    nav_cols = st.columns(5)
-    for idx, lbl in enumerate(labels):
-        with nav_cols[idx]:
-            if st.button(lbl, key=f"nav_{idx}", use_container_width=True):
-                st.session_state.wizard_step = idx
-                st.rerun()
+    # 原生進度條 + 精簡數據列
+    st.progress(
+        ratio,
+        text=f"整體檢點進度：{checked_cnt}/{total_cnt}（{int(ratio * 100)}%）｜已確認 {len(confirmed_pages)}/4 頁｜異常 {err_cnt}｜補齊 {rst_cnt}",
+    )
+
+    # 緊湊小分頁列
+    tab_cols = st.columns(5)
+    tab_cols[0].markdown('<span class="mini-tab-marker"></span>', unsafe_allow_html=True)
+    for idx, short_lbl in enumerate(TAB_SHORT_LABELS):
+        done_mark = "✓" if (idx < 4 and PAGES[idx] in confirmed_pages) else ""
+        label = f"{done_mark}{short_lbl}"
+        btn_type = "primary" if idx == st.session_state.wizard_step else "secondary"
+        if tab_cols[idx].button(label, key=f"tab_{idx}", type=btn_type, use_container_width=True):
+            st.session_state.wizard_step = idx
+            st.session_state.confirm_bypass_page = None
+            st.rerun()
 
     step = st.session_state.wizard_step
 
     @st.fragment
-    def render_page_items(page_name, page_df, epoch_num):
+    def render_page_fragment(page_name, page_df, epoch_num):
         for bag_name, bag_df in page_df.groupby("bag_name", sort=False):
-            with st.expander(f"🎒 {bag_name}（{len(bag_df)} 項）", expanded=True):
+            bag_checked = int(bag_df["status"].notna().sum())
+            bag_ids = bag_df["id"].tolist()
+            default_open = bag_checked < len(bag_df)
+
+            with st.expander(f"{bag_name}（{bag_checked}/{len(bag_df)}）", expanded=default_open):
+                if st.button("本包全數正常", key=f"all_ok_{epoch_num}_{page_name}_{bag_name}"):
+                    batch_mark_normal(today_str, vehicle, bag_ids)
+                    st.rerun(scope="fragment")
+
                 for _, row in bag_df.iterrows():
                     item_id = int(row["id"])
                     curr_status = row["status"] if pd.notna(row["status"]) else None
                     curr_note = row["note"] if pd.notna(row["note"]) else ""
 
                     if curr_status == "缺貨異常":
-                        card_cls = "item-card-error"
+                        row_cls = "item-row item-row-error"
                     elif curr_status == "補齊":
-                        card_cls = "item-card-restock"
+                        row_cls = "item-row item-row-restock"
+                    elif curr_status == "正常":
+                        row_cls = "item-row item-row-ok"
                     else:
-                        card_cls = "item-card"
+                        row_cls = "item-row"
 
                     st.markdown(
                         f"""
-                        <div class="{card_cls}">
-                            <div class="item-title">{row['item_name']}</div>
-                            <div class="item-qty">標準：{row['standard_qty']}</div>
+                        <div class="{row_cls}">
+                            <div class="item-name">{row['item_name']}</div>
+                            <div class="item-meta">標準：{row['standard_qty']}</div>
                         </div>
                         """,
                         unsafe_allow_html=True,
                     )
 
                     choice = st.segmented_control(
-                        label=f"seg_lbl_{item_id}",
+                        label=f"seg_{item_id}",
                         options=["正常", "補齊", "缺貨異常"],
                         default=curr_status,
                         key=f"seg_{epoch_num}_{vehicle}_{today_str}_{item_id}",
@@ -631,76 +711,88 @@ if mode == "📋 分頁點班與送出":
                         st.rerun(scope="fragment")
 
                     if choice in ("補齊", "缺貨異常") or curr_note:
-                        note_val = st.text_input(
+                        note_key = f"note_{epoch_num}_{vehicle}_{today_str}_{item_id}"
+
+                        def _on_note_change(iid=item_id, k=note_key):
+                            upsert_draft_item(today_str, vehicle, iid, note=st.session_state[k])
+
+                        st.text_input(
                             "異常／補齊備註",
                             value=curr_note,
-                            key=f"note_{epoch_num}_{vehicle}_{today_str}_{item_id}",
+                            key=note_key,
+                            on_change=_on_note_change,
                             placeholder="例：缺 1 組、效期剩 15 天",
                         )
-                        if note_val != curr_note:
-                            upsert_draft_item(today_str, vehicle, item_id, note=note_val)
 
     if step < 4:
         current_page = PAGES[step]
-        st.subheader(current_page)
         page_df = df_draft[df_draft["page_name"] == current_page]
-        render_page_items(current_page, page_df, epoch)
+        unfilled_cnt = int(page_df["status"].isna().sum())
 
-        st.divider()
-        btn_prev, btn_next = st.columns([1, 2])
-        with btn_prev:
-            if step > 0 and st.button("⬅ 上一頁", use_container_width=True):
-                st.session_state.wizard_step -= 1
+        st.markdown(f"**{current_page}**")
+        render_page_fragment(current_page, page_df, epoch)
+
+        if st.session_state.confirm_bypass_page == current_page and unfilled_cnt > 0:
+            st.warning(f"本頁還有 **{unfilled_cnt}** 項未檢點，確定仍要標記完成並前往下一頁嗎？")
+            c_stay, c_go = st.columns(2)
+            if c_stay.button("先補齊", use_container_width=True):
+                st.session_state.confirm_bypass_page = None
                 st.rerun()
-        with btn_next:
-            next_label = "確定本頁並前往下一頁 ➡" if step < 3 else "確定本頁並前往送出 ✅"
-            if st.button(next_label, type="primary", use_container_width=True):
+            if c_go.button("仍要確認前往", type="primary", use_container_width=True):
                 confirm_page(today_str, vehicle, current_page, role, name)
+                st.session_state.confirm_bypass_page = None
                 st.session_state.wizard_step += 1
                 st.rerun()
+        else:
+            st.divider()
+            c_prev, c_next = st.columns([1, 2])
+            with c_prev:
+                if step > 0 and st.button("上一頁", use_container_width=True):
+                    st.session_state.confirm_bypass_page = None
+                    st.session_state.wizard_step -= 1
+                    st.rerun()
+            with c_next:
+                next_txt = "確定本頁 → 下一頁" if step < 3 else "確定本頁 → 送出"
+                if st.button(next_txt, type="primary", use_container_width=True):
+                    if unfilled_cnt > 0:
+                        st.session_state.confirm_bypass_page = current_page
+                        st.rerun()
+                    else:
+                        confirm_page(today_str, vehicle, current_page, role, name)
+                        st.session_state.confirm_bypass_page = None
+                        st.session_state.wizard_step += 1
+                        st.rerun()
 
     else:
-        st.subheader("📋 確認並送出點班紀錄")
+        st.markdown("**確認並送出點班單**")
         missing_pages = [p for p in PAGES if p not in confirmed_pages]
-        checked_cnt = int(df_draft["status"].notna().sum())
-        total_cnt = len(df_draft)
-        err_cnt = int((df_draft["status"] == "缺貨異常").sum())
-        rst_cnt = int((df_draft["status"] == "補齊").sum())
-
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("已確認頁數", f"{4 - len(missing_pages)}/4")
-        m2.metric("已檢點品項", f"{checked_cnt}/{total_cnt}")
-        m3.metric("缺貨異常", err_cnt)
-        m4.metric("已補齊", rst_cnt)
-
         if missing_pages:
-            st.warning("尚有未按「確定」的分頁：" + "、".join(missing_pages))
+            st.warning("尚未按「確定」的分頁：" + "、".join(p.split("：")[0] for p in missing_pages))
+        if checked_cnt < total_cnt:
+            st.info(f"尚有 {total_cnt - checked_cnt} 項未檢點，送出時將以「未檢點」封存。")
 
         ab_df = df_draft[df_draft["status"].isin(["缺貨異常", "補齊"])]
         if not ab_df.empty:
-            st.markdown("**異常／補齊明細預覽**")
             st.dataframe(
-                ab_df[["page_name", "bag_name", "item_name", "standard_qty", "status", "note"]],
+                ab_df[["bag_name", "item_name", "standard_qty", "status", "note"]],
                 use_container_width=True,
                 hide_index=True,
             )
 
         summary_note = st.text_area(
             "交班總結備註（選填）",
-            key=f"summary_note_{epoch}_{vehicle}_{today_str}",
+            key=f"summary_{epoch}_{vehicle}_{today_str}",
             placeholder="例：已通知承辦人補氧氣鋼瓶",
         )
 
-        c_back, c_submit = st.columns([1, 2])
+        c_back, c_sub = st.columns([1, 2])
         with c_back:
-            if st.button("⬅ 返回第 4 頁", use_container_width=True):
+            if st.button("返回第 4 頁", use_container_width=True):
                 st.session_state.wizard_step = 3
                 st.rerun()
-        with c_submit:
-            if st.button("🚀 送出點班紀錄並清空", type="primary", use_container_width=True):
-                code, _ = submit_inspection_session(
-                    today_str, vehicle, role, name, summary_note=summary_note
-                )
+        with c_sub:
+            if st.button("送出點班紀錄並清空", type="primary", use_container_width=True):
+                code, _ = submit_inspection_session(today_str, vehicle, role, name, summary_note)
                 clear_draft_and_confirmations(today_str, vehicle)
                 st.session_state.draft_epoch += 1
                 st.session_state.wizard_step = 0
@@ -708,51 +800,47 @@ if mode == "📋 分頁點班與送出":
                 st.rerun()
 
 # ==========================================
-# 5B. 模式二：歷史紀錄查詢
+# 5B. 歷史紀錄查詢
 # ==========================================
 else:
-    st.subheader("📜 歷史點班紀錄查詢")
+    st.markdown("**歷史點班紀錄查詢**")
 
     f1, f2, f3 = st.columns(3)
-    with f1:
-        start_d = st.date_input("開始日期", value=date.today() - timedelta(days=14))
-    with f2:
-        end_d = st.date_input("結束日期", value=date.today())
-    with f3:
-        f_vehicle = st.selectbox("車輛", ["全部", "永利91", "永利92"])
+    start_d = f1.date_input("開始日期", value=date.today() - timedelta(days=14))
+    end_d = f2.date_input("結束日期", value=date.today())
+    f_vehicle = f3.selectbox("車輛", ["全部", "永利91", "永利92"])
 
     f4, f5, f6 = st.columns([1, 1.5, 1.5])
-    with f4:
-        f_role = st.selectbox("身分別", ["全部", "警消", "志工"])
-    with f5:
-        f_name = st.text_input("點班人姓名", placeholder="輸入關鍵字")
+    f_role = f4.selectbox("身分別", ["全部", "警消", "志工"])
+    f_name = f5.text_input("點班人姓名", placeholder="關鍵字")
     with f6:
         st.write("")
-        st.write("")
-        f_only_err = st.checkbox("僅顯示有缺貨異常")
+        f_only_err = st.checkbox("僅看有異常")
 
     sessions_df = query_sessions(start_d, end_d, f_vehicle, f_role, f_name, f_only_err)
 
     if sessions_df.empty:
         st.info("查無符合條件的歷史點班紀錄。")
     else:
+        view_df = sessions_df.copy()
+        view_df["異常警示"] = view_df["error_count"].apply(lambda x: "🔴 有異常" if x > 0 else "🟢 正常")
         st.dataframe(
-            sessions_df[
+            view_df[
                 [
-                    "session_code", "check_date", "vehicle", "inspector_role",
-                    "inspector_name", "checked_items", "total_items",
-                    "error_count", "restock_count", "submitted_at",
+                    "session_code", "異常警示", "check_date", "vehicle",
+                    "inspector_role", "inspector_name", "checked_items",
+                    "total_items", "error_count", "restock_count", "submitted_at",
                 ]
             ].rename(
                 columns={
                     "session_code": "單號",
-                    "check_date": "點班日期",
+                    "check_date": "日期",
                     "vehicle": "車輛",
                     "inspector_role": "身分別",
                     "inspector_name": "點班人",
                     "checked_items": "已檢點",
-                    "total_items": "總品項",
-                    "error_count": "缺貨異常",
+                    "total_items": "總數",
+                    "error_count": "異常",
                     "restock_count": "補齊",
                     "submitted_at": "送出時間",
                 }
@@ -761,21 +849,14 @@ else:
             hide_index=True,
         )
 
-        selected_code = st.selectbox(
-            "選擇單號查看明細",
-            options=sessions_df["session_code"].tolist(),
-        )
+        selected_code = st.selectbox("選擇單號查看明細", options=sessions_df["session_code"].tolist())
         sel_row = sessions_df[sessions_df["session_code"] == selected_code].iloc[0]
         detail_df = load_session_details(int(sel_row["id"]))
 
         if sel_row["summary_note"]:
             st.info(f"交班總結備註：{sel_row['summary_note']}")
 
-        filter_opt = st.radio(
-            "明細篩選",
-            ["全部品項", "僅看異常／補齊"],
-            horizontal=True,
-        )
+        filter_opt = st.radio("明細篩選", ["全部品項", "僅看異常／補齊"], horizontal=True)
         show_df = (
             detail_df[detail_df["status"].isin(["缺貨異常", "補齊"])]
             if filter_opt == "僅看異常／補齊"
@@ -798,7 +879,7 @@ else:
         )
 
         st.download_button(
-            label=f"📥 匯出 {selected_code} 明細 (CSV)",
+            label=f"匯出 {selected_code} 明細 (CSV)",
             data=detail_df.to_csv(index=False).encode("utf-8-sig"),
             file_name=f"{selected_code}_明細.csv",
             mime="text/csv",
